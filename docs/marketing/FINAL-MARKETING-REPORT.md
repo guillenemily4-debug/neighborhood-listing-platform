@@ -233,7 +233,7 @@ complete application security assessment.
 - [Newsletter preview](evidence/newsletter-preview.png)
 - [Playwright tests](evidence/playwright-25-tests.png)
 - [Production build](evidence/production-build.png)
-- [GitHub CI](evidence/github-ci-68-success.png)
+- [GitHub CI](evidence/ci-final-marketing-build-success.png)
 
 ## 13. Future Recommendations
 
