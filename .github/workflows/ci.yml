@@ -44,29 +44,38 @@ jobs:
           docker info
           supabase start
 
+      
       - name: Configure local environment
         shell: bash
         run: |
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           source "$RUNNER_TEMP/supabase.env"
 
-          echo "::add-mask::$ANON_KEY"
-          echo "::add-mask::$SERVICE_ROLE_KEY"
+          PUBLIC_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+
+          if [ -z "$API_URL" ] || [ -z "$PUBLIC_KEY" ]; then
+            echo "Required Supabase configuration is missing."
+            exit 1
+          fi
+
+          for key in "$PUBLIC_KEY" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$SECRET_KEY"; do
+            if [ -n "$key" ]; then
+              echo "::add-mask::$key"
+            fi
+          done
+
+          echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
 
           echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON_KEY:-$PUBLIC_KEY}" >> "$GITHUB_ENV"
           echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
-
-          if [ -n "$PUBLISHABLE_KEY" ]; then
-            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
-          fi
-
-          if [ -n "$SECRET_KEY" ]; then
-            echo "::add-mask::$SECRET_KEY"
-            echo "SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
-          fi
+          echo "SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
 
           rm "$RUNNER_TEMP/supabase.env"
+
+          echo "Supabase environment configured successfully."
 
       - name: Diagnose Supabase connection
         run: |
