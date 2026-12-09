@@ -1,5 +1,7 @@
 "use client";
 
+import PartnerLink from "next/link";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -175,7 +177,25 @@ export default function Home() {
               Browse useful property and neighborhood listings in one place.
             </p>
           </article>
-          <SponsorBanner />
+          <div className="my-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-300 bg-white p-4 text-gray-900">
+          <div>
+            <h2 className="font-semibold">
+              Grow Your Business With Us
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Explore sponsorship and realtor partnership packages.
+            </p>
+          </div>
+
+          <PartnerLink
+            href="/partners"
+            className="inline-block rounded-lg bg-blue-800 px-5 py-3 font-semibold text-white hover:bg-blue-900"
+          >
+            Partner With Us
+          </PartnerLink>
+        </div>
+
+        <SponsorBanner />
           <article className="rounded-lg bg-white p-6 shadow">
             <Image
               src="/icons/voice-help.svg"
