@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import AgentProfile from "@/components/AgentProfile";
+import AgentInquiryForm from "@/components/AgentInquiryForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -47,7 +48,12 @@ export default async function PropertyDetails({ params }: { params: Promise<{ id
         </article>
 
         {!agentError && agent && (
-          <AgentProfile agent={agent} />
+          <>
+            <AgentProfile agent={agent} />
+            {agent.is_demo && (
+              <AgentInquiryForm propertyId={property.id} />
+            )}
+          </>
         )}
       </div>
     </main>
