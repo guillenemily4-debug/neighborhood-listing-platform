@@ -42,6 +42,12 @@ jobs:
         run: |
           supabase --version
           docker info
+          # Avoid database port conflicts on the CI runner.
+          sed -i '/^\[db\]$/,/^\[/ s/^port = 54322$/port = 55432/' supabase/config.toml
+
+          python3 -c 'import tomllib; assert tomllib.load(open("supabase/config.toml", "rb"))["db"]["port"] == 55432'
+
+          echo "Starting Supabase on database port 55432"
           supabase start
 
       
