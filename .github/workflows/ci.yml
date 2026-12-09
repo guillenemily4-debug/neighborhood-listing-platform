@@ -1,17 +1,24 @@
+
 name: CI
 
 on:
   push:
     branches:
       - main
+      - "feature/**"
       - setup/app-shell
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  lint-and-build:
+  validate-test-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -26,8 +33,130 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run lint
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Start local Supabase
+        run: supabase start
+
+      - name: Configure local environment
+        shell: bash
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          source "$RUNNER_TEMP/supabase.env"
+
+          echo "::add-mask::$ANON_KEY"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+
+          if [ -n "$PUBLISHABLE_KEY" ]; then
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          fi
+
+          if [ -n "$SECRET_KEY" ]; then
+            echo "::add-mask::$SECRET_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
+          fi
+
+          rm "$RUNNER_TEMP/supabase.env"
+
+      - name: Run ESLint
         run: npm run lint
 
-      - name: Run production build
+      - name: Build production application
         run: npm run build
+
+      - name: Check TypeScript
+        run: npx tsc --noEmit
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Start production server
+        run: |
+          npm run start > server.log 2>&1 &
+
+          for i in {1..60}; do
+            if curl -fsS http://localhost:3000/api/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat server.log
+          exit 1
+
+      - name: Verify test database records
+        run: |
+          curl -fsS http://localhost:3000/api/listings |
+          node -e '
+            let body = "";
+            process.stdin.on("data", chunk => body += chunk);
+            process.stdin.on("end", () => {
+              const data = JSON.parse(body);
+              if (!data.listings.some(p =>
+                p.title === "Sample Family Home" &&
+                Number(p.price) === 450000
+              )) {
+                console.error("Required test seed data is missing.");
+                process.exit(1);
+              }
+            });
+          '
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Create audit directory
+        run: mkdir -p ci-audits
+
+      - name: Run desktop Lighthouse audit
+        run: |
+          npx lighthouse http://localhost:3000 \
+            --preset=desktop \
+            --output=html \
+            --output=json \
+            --output-path=./ci-audits/desktop \
+            --chrome-flags="--headless --no-sandbox"
+
+      - name: Run mobile Lighthouse audit
+        run: |
+          npx lighthouse http://localhost:3000 \
+            --output=html \
+            --output=json \
+            --output-path=./ci-audits/mobile \
+            --chrome-flags="--headless --no-sandbox"
+
+      - name: Verify Lighthouse accessibility scores
+        run: |
+          node -e '
+            for (const device of ["desktop", "mobile"]) {
+              const report = require(
+                "./ci-audits/" + device + ".report.json"
+              );
+              const score = report.categories.accessibility.score;
+              console.log(device + ": " + score * 100);
+              if (score < 0.90) process.exit(1);
+            }
+          '
+
+      - name: Upload test and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-evidence
+          path: |
+            ci-audits/
+            test-results/
+            playwright-report/
+            server.log
+          if-no-files-found: ignore
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop

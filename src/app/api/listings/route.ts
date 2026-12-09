@@ -1,19 +1,58 @@
+
 import { createAuthenticatedClient } from "@/lib/supabase-auth";
 import { listingSchema } from "@/lib/listing-schema";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = createServerSupabaseClient();
+    const { searchParams } = new URL(request.url);
 
-    const { data, error } = await supabase
+    const search = (searchParams.get("search") ?? "").trim();
+    const bedrooms = searchParams.get("bedrooms") ?? "";
+
+    if (
+      search.length > 100 ||
+      !/^[\p{L}\p{N} .'-]*$/u.test(search)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid search value" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      bedrooms !== "" &&
+      !["1", "2", "3", "4"].includes(bedrooms)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid bedroom filter" },
+        { status: 400 }
+      );
+    }
+
+    let query = supabase
       .from("properties")
       .select(
         "id, title, description, address, city, state, zip_code, price, bedrooms, bathrooms, created_at"
       )
-      .eq("is_approved", true)
-      .order("created_at", { ascending: false });
+      .eq("is_approved", true);
+
+    if (search) {
+      query = query.or(
+        `title.ilike.%${search}%,city.ilike.%${search}%,state.ilike.%${search}%`
+      );
+    }
+
+    if (bedrooms !== "") {
+      query = query.gte("bedrooms", Number(bedrooms));
+    }
+
+    const { data, error } = await query.order(
+      "created_at",
+      { ascending: false }
+    );
 
     if (error) {
       console.error("Error fetching listings:", error.message);
@@ -42,7 +81,6 @@ export async function POST(request: Request) {
   try {
     const supabase = await createAuthenticatedClient();
 
-    // Verify the signed-in user.
     const {
       data: { user },
       error: authError,
@@ -55,7 +93,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Parse and validate the submitted data.
     let body: unknown;
 
     try {
@@ -76,8 +113,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Ownership comes from the verified user,
-    // never from the request body.
     const { error } = await supabase
       .from("properties")
       .insert({
