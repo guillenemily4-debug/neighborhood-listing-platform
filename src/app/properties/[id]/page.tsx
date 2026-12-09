@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import AgentProfile from "@/components/AgentProfile";
+import MortgageCalculator from "@/components/MortgageCalculator";
 import AgentInquiryForm from "@/components/AgentInquiryForm";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,8 @@ export default async function PropertyDetails({ params }: { params: Promise<{ id
           <h2 className="mt-6 text-xl font-semibold">Property Description</h2>
           <p className="mt-2">{property.description || "No description available."}</p>
         </article>
+
+        <MortgageCalculator price={Number(property.price)} />
 
         {!agentError && agent && (
           <>
