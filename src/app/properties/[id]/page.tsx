@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
+import AgentProfile from "@/components/AgentProfile";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -21,6 +22,17 @@ export default async function PropertyDetails({ params }: { params: Promise<{ id
   if (error) throw new Error("Unable to load property details.");
   if (!property) notFound();
 
+  const { data: agent, error: agentError } = await supabase
+    .from("property_agent_profiles")
+    .select("display_name, brokerage, bio, is_demo")
+    .eq("property_id", property.id)
+    .eq("is_published", true)
+    .maybeSingle();
+
+  if (agentError) {
+    console.error("Agent profile unavailable:", agentError.code);
+  }
+
   return (
     <main className="min-h-screen bg-gray-50 px-6 py-12 text-gray-900">
       <div className="mx-auto max-w-3xl">
@@ -33,6 +45,10 @@ export default async function PropertyDetails({ params }: { params: Promise<{ id
           <h2 className="mt-6 text-xl font-semibold">Property Description</h2>
           <p className="mt-2">{property.description || "No description available."}</p>
         </article>
+
+        {!agentError && agent && (
+          <AgentProfile agent={agent} />
+        )}
       </div>
     </main>
   );
