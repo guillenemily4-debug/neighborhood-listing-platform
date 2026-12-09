@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import AgentProfile from "@/components/AgentProfile";
 import MortgageCalculator from "@/components/MortgageCalculator";
+import SponsorBanner from "@/components/SponsorBanner";
 import AgentInquiryForm from "@/components/AgentInquiryForm";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,11 @@ export default async function PropertyDetails({ params }: { params: Promise<{ id
         </article>
 
         <MortgageCalculator price={Number(property.price)} />
+
+        <SponsorBanner
+          key={property.id}
+          propertyId={property.id}
+        />
 
         {!agentError && agent && (
           <>
