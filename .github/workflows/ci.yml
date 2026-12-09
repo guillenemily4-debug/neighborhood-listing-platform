@@ -68,6 +68,72 @@ jobs:
 
           rm "$RUNNER_TEMP/supabase.env"
 
+      - name: Diagnose Supabase connection
+        run: |
+          node <<'NODE'
+          const names = [
+            "NEXT_PUBLIC_SUPABASE_URL",
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+            "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_SECRET_KEY"
+          ];
+
+          for (const name of names) {
+            console.log(
+              name + ": " +
+              (process.env[name] ? "CONFIGURED" : "MISSING")
+            );
+          }
+
+          async function check() {
+            const url = new URL(
+              process.env.NEXT_PUBLIC_SUPABASE_URL
+            );
+
+            if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+              throw new Error("Expected a local Supabase URL");
+            }
+
+            console.log("Supabase URL:", url.origin);
+
+            for (const name of names.slice(1)) {
+              const key = process.env[name];
+              if (!key) continue;
+
+              const headers = { apikey: key };
+
+              if (key.startsWith("eyJ")) {
+                headers.Authorization = "Bearer " + key;
+              }
+
+              const response = await fetch(
+                url.origin + "/rest/v1/properties?select=title,price&limit=5",
+                { headers, signal: AbortSignal.timeout(10000) }
+              );
+
+              console.log(name + " HTTP status:", response.status);
+
+              const data = await response.json();
+
+              if (response.ok && Array.isArray(data)) {
+                console.log("Visible properties:", data.length);
+                console.log(
+                  "Sample property exists:",
+                  data.some(p => p.title === "Sample Family Home")
+                );
+              } else {
+                console.log("Database error code:", data.code);
+              }
+            }
+          }
+
+          check().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
       - name: Run ESLint
         run: npm run lint
 
