@@ -184,3 +184,29 @@ testing, and Lighthouse accessibility validation.
 
 Evidence:
 docs/audits/github-actions-success.png
+
+## 11. Dependency Security Audit
+
+### Initial Results
+
+- Total vulnerabilities: 9
+- Critical vulnerabilities: 1
+- Moderate vulnerabilities: 8
+
+### Remediation
+
+Security updates were applied using npm audit fix
+without the --force option.
+
+### Final Results
+
+- Reported vulnerabilities: 0
+- Automated tests passed: 21/21
+- Failed tests: 0
+- Execution time: 21.6 seconds
+- Security commit: 1ae500e
+
+The updated dependencies successfully passed
+all local automated tests without introducing
+functional or accessibility regressions detected
+by the test suite.
