@@ -32,27 +32,70 @@ export async function GET(request: Request) {
       );
     }
 
-    let query = supabase
-      .from("properties")
-      .select(
-        "id, title, description, address, city, state, zip_code, price, bedrooms, bathrooms, created_at"
-      )
-      .eq("is_approved", true);
+    function matchingListings() {
+      let query = supabase
+        .from("properties")
+        .select(
+          "id, title, description, address, city, state, zip_code, price, bedrooms, bathrooms, created_at"
+        )
+        .eq("is_approved", true);
 
-    if (search) {
-      query = query.or(
-        `title.ilike.%${search}%,city.ilike.%${search}%,state.ilike.%${search}%`
+      if (search) {
+        query = query.or(
+          `title.ilike.%${search}%,city.ilike.%${search}%,state.ilike.%${search}%`
+        );
+      }
+
+      if (bedrooms !== "") {
+        query = query.gte("bedrooms", Number(bedrooms));
+      }
+
+      return query;
+    }
+
+    const now = new Date().toISOString();
+
+    const { data: featured, error: featuredError } =
+      await matchingListings()
+        .eq("is_featured", true)
+        .gt("featured_until", now)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .limit(3);
+
+    if (featuredError) {
+      console.error("Featured query error:", {
+        code: featuredError.code,
+        message: featuredError.message,
+        details: featuredError.details,
+        hint: featuredError.hint,
+      });
+
+      console.error(
+        "Database host:",
+        new URL(process.env.SUPABASE_URL ?? "http://unknown").host
+      );
+
+      throw new Error("Unable to load featured properties");
+    }
+
+    const featuredIds = (featured ?? []).map(
+      property => property.id
+    );
+
+    let standardQuery = matchingListings();
+
+    if (featuredIds.length > 0) {
+      standardQuery = standardQuery.not(
+        "id",
+        "in",
+        `(${featuredIds.join(",")})`
       );
     }
 
-    if (bedrooms !== "") {
-      query = query.gte("bedrooms", Number(bedrooms));
-    }
-
-    const { data, error } = await query.order(
-      "created_at",
-      { ascending: false }
-    );
+    const { data, error } = await standardQuery
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true });
 
     if (error) {
       console.error("Error fetching listings:", error.message);
@@ -64,7 +107,18 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json(
-      { listings: data ?? [] },
+      {
+        listings: [
+          ...(featured ?? []).map(property => ({
+            ...property,
+            is_featured: true,
+          })),
+          ...(data ?? []).map(property => ({
+            ...property,
+            is_featured: false,
+          })),
+        ],
+      },
       { status: 200 }
     );
   } catch (error) {

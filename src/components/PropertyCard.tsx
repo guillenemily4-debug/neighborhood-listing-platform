@@ -13,6 +13,7 @@ export type Property = {
   price: number;
   bedrooms: number | null;
   bathrooms: number | null;
+  is_featured?: boolean;
 };
 
 const FAVORITES_EVENT = "favorites-updated";
@@ -67,6 +68,13 @@ export default function PropertyCard({ property }: { property: Property }) {
           <figcaption className="mt-1 text-sm text-gray-600">Illustrative image</figcaption>
         </figure>
       )}
+      {property.is_featured && (
+        <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">
+          <span aria-hidden="true">{"\u2605"}</span>
+          Featured
+        </p>
+      )}
+
       <h3 className="text-xl font-semibold">
         <Link
           href={`/properties/${encodeURIComponent(property.id)}`}
