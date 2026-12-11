@@ -12,6 +12,22 @@ export async function GET(request: Request) {
     const search = (searchParams.get("search") ?? "").trim();
     const bedrooms = searchParams.get("bedrooms") ?? "";
 
+    const minPrice = searchParams.get("minPrice") ?? "";
+
+if (
+  minPrice !== "" &&
+  (
+    !/^\d+$/.test(minPrice) ||
+    !Number.isSafeInteger(Number(minPrice)) ||
+    Number(minPrice) > 100000000
+  )
+) {
+  return NextResponse.json(
+    { error: "Invalid minPrice parameter." },
+    { status: 400 }
+  );
+}
+
     if (
       search.length > 100 ||
       !/^[\p{L}\p{N} .'-]*$/u.test(search)
@@ -49,6 +65,10 @@ export async function GET(request: Request) {
       if (bedrooms !== "") {
         query = query.gte("bedrooms", Number(bedrooms));
       }
+
+      if (minPrice !== "") {
+  query = query.gte("price", Number(minPrice));
+}
 
       return query;
     }
@@ -94,8 +114,9 @@ export async function GET(request: Request) {
     }
 
     const { data, error } = await standardQuery
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true });
+  .order("created_at", { ascending: false })
+  .order("id", { ascending: true })
+  .limit(50 - featuredIds.length);
 
     if (error) {
       console.error("Error fetching listings:", error.message);
