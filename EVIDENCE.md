@@ -210,3 +210,171 @@ The latest confirmed automated test suite achieved
 a 100% pass rate, and the latest Lighthouse audits
 achieved scores of 100 across all five categories
 on both desktop and mobile.
+
+## Chaos & Resilience Drill Log
+
+**Student:** Emily Guillen
+**Team:** D - Delta
+**Date:** December 10, 2026
+
+### 1. Resilience Safety Nets
+
+The Neighborhood Listing Platform includes:
+
+- Accessible API error alerts.
+- Retry functionality.
+- Keyboard focus preservation.
+- Loading state announcements.
+- Automatic property image fallback.
+- Consistent 16:9 property image dimensions.
+- Exponential backoff using BullMQ and Redis.
+
+### 2. Database Disconnect Drill
+
+The local Supabase PostgreSQL container was
+temporarily stopped to simulate a database outage.
+
+Observed results:
+
+- The website remained visible.
+- Search controls remained available.
+- An error message appeared.
+- Sponsor information displayed a graceful fallback.
+- No blank application screen appeared.
+
+The database container was restarted and the
+health endpoint returned HTTP 200 with the database
+connection restored.
+
+Evidence:
+
+- docs/resilience/evidence/database-outage.png
+- docs/resilience/evidence/database-recovery.png
+
+### 3. Broken Property Image Drill
+
+A Playwright test intentionally blocked the original
+property image request.
+
+Observed results:
+
+- The fallback SVG appeared.
+- Property Photo Unavailable was displayed.
+- The image maintained its 16:9 aspect ratio.
+- Accessible image semantics were preserved.
+- The property card remained visible.
+
+Result: PASS
+
+Automated test: 1 passed in 3.0 seconds.
+
+Evidence:
+
+- docs/resilience/evidence/broken-image-fallback.png
+
+### 4. Upstream API Failure Drill
+
+A simulated MLS endpoint returned HTTP 500.
+
+BullMQ and Redis were used to demonstrate
+automatic retries with exponential backoff.
+
+| Attempt | HTTP Status | Retry Delay |
+|---|---|---|
+| 1 | 500 | 2034 milliseconds |
+| 2 | 500 | 4059 milliseconds |
+| 3 | 500 | Job marked failed |
+
+Verification results:
+
+- Three total attempts completed.
+- Exponential backoff verified.
+- Failed job retained in Redis.
+- Existing public property listings unchanged.
+- Application remained available.
+
+Result: PASS
+
+The drill uses a simulated MLS endpoint rather
+than a live RESO ingestion service.
+
+Evidence:
+
+- docs/resilience/evidence/upstream-api-retry.png
+
+### 5. Manual Screen Reader Defense
+
+Windows Narrator was selected for keyboard and
+screen reader accessibility testing.
+
+| Task | Result |
+|---|---|
+| Landmark navigation | Pending manual confirmation |
+| Search filter announcements | Pending manual confirmation |
+| Sponsor identification | Pending manual confirmation |
+| Property card facts | Pending manual confirmation |
+| Favorite toggle announcement | Pending manual confirmation |
+
+Evidence:
+
+- docs/resilience/evidence/screen-reader-testing.png
+
+The screenshot documents the testing session.
+Spoken announcements must be confirmed separately.
+
+### 6. Automated Accessibility Testing
+
+Six dynamic accessibility tests passed in
+15.7 seconds.
+
+Verified functionality:
+
+- Accessible search and property list semantics.
+- Accessible empty search results.
+- Loading state announcements.
+- Network failure and retry recovery.
+- Accessible property details.
+- Responsive layout at 320 pixels.
+
+Evidence:
+
+- docs/resilience/evidence/dynamic-accessibility-tests.png
+
+### 7. Final Regression Testing
+
+The complete regression suite includes the
+existing 25 tests and the new image resilience test.
+
+Expected total: 26 tests.
+
+Final results: Pending confirmation against
+the captured terminal evidence.
+
+Evidence:
+
+- docs/resilience/evidence/final-regression-tests.png
+
+### 8. Implementation Notes
+
+The assignment was adapted to the existing
+Next.js and Supabase architecture.
+
+Image failures were simulated through Playwright
+request interception instead of permanently
+modifying database records.
+
+The upstream failure drill used BullMQ, Redis,
+and a controlled HTTP 500 endpoint.
+
+Actual MLS ingestion and public production
+deployment were not part of this demonstration.
+
+### 9. Conclusion
+
+The resilience drills demonstrate that the
+Neighborhood Listing Platform can display
+graceful error states, recover database
+connectivity, handle broken property images,
+and retry simulated upstream API failures
+without altering existing public listings.
+
