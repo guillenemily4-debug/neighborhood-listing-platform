@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { z } from "zod";
+import { readLimitedJson } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -45,7 +46,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readLimitedJson(
+  request,
+  "Please provide valid inquiry information"
+);
+
+if (!payload.ok) {
+  return payload.response;
+}
+
+const body = payload.data;
     const result = inquirySchema.safeParse(body);
 
     if (!result.success) {

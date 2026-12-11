@@ -3,6 +3,7 @@ import { createAuthenticatedClient } from "@/lib/supabase-auth";
 import { listingSchema } from "@/lib/listing-schema";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
+import { readLimitedJson } from "@/lib/request-security";
 
 export async function GET(request: Request) {
   try {
@@ -168,16 +169,13 @@ export async function POST(request: Request) {
       );
     }
 
-    let body: unknown;
+    const payload = await readLimitedJson(request);
 
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON" },
-        { status: 400 }
-      );
-    }
+if (!payload.ok) {
+  return payload.response;
+}
+
+const body = payload.data;
 
     const validation = listingSchema.safeParse(body);
 

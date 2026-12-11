@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { readLimitedJson } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readLimitedJson(
+  request,
+  "Invalid sponsor event"
+);
+
+if (!payload.ok) {
+  return payload.response;
+}
+
+const body = payload.data;
     const parsed = eventSchema.safeParse(body);
 
     if (!parsed.success) {
