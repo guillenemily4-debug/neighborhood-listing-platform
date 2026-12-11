@@ -1,5 +1,6 @@
 import twilio from "twilio";
 import { createClient } from "@supabase/supabase-js";
+import { readLimitedText } from "@/lib/form-request-security";
 
 export const runtime = "nodejs";
 
@@ -43,7 +44,13 @@ export async function POST(request: Request) {
     });
   }
 
-  const form = new URLSearchParams(await request.text());
+  const payload = await readLimitedText(request);
+
+if (!payload.ok) {
+  return payload.response;
+}
+
+const form = new URLSearchParams(payload.data);
   const params: Record<string, string | string[]> =
     Object.create(null);
 
@@ -82,8 +89,11 @@ export async function POST(request: Request) {
       transcript: "[REDACTED]",
     });
 
-    const supabaseURL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseURL = process.env.SUPABASE_URL;
+
+const serviceKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SECRET_KEY;
 
 if (!supabaseURL || !serviceKey) {
   throw new Error("Database configuration missing");

@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createServerSupabaseClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -10,16 +10,7 @@ export async function GET(request: Request) {
   }, 2500);
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
-    );
+    const supabase = createServerSupabaseClient();
 
     const url = new URL(request.url);
 
@@ -41,7 +32,8 @@ export async function GET(request: Request) {
       .from("sponsors")
       .select("id, name, description, website_url")
       .eq("is_active", true)
-      .abortSignal(controller.signal);
+.limit(50)
+.abortSignal(controller.signal);
 
     if (error) {
       throw new Error("Sponsor query failed");
