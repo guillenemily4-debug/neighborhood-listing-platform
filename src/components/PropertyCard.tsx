@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 export type Property = {
   id: string;
@@ -38,6 +38,7 @@ function getFavorite(key: string) {
 }
 
 export default function PropertyCard({ property }: { property: Property }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const storageKey = `neighborhood-favorite-${property.id}`;
   const favorite = useSyncExternalStore(subscribe, () => getFavorite(storageKey), () => false);
 
@@ -57,16 +58,26 @@ export default function PropertyCard({ property }: { property: Property }) {
     <article className="relative rounded-lg bg-white p-6 shadow focus-within:ring-2 focus-within:ring-blue-700">
       {property.title === "Sample Family Home" && (
         <figure className="mb-4">
-          <Image
-            src="/images/property-01.jpg"
-            alt=""
-            width={1200}
-            height={800}
-            sizes="(max-width: 767px) 100vw, 452px"
-            className="h-56 w-full rounded-lg object-cover"
-          />
-          <figcaption className="mt-1 text-sm text-gray-600">Illustrative image</figcaption>
-        </figure>
+  <Image
+    src={
+      imageFailed
+        ? "/images/property-placeholder.svg"
+        : "/images/property-01.jpg"
+    }
+    alt=""
+    width={800}
+    height={450}
+    sizes="(max-width: 767px) 100vw, 452px"
+    unoptimized={imageFailed}
+    onError={() => setImageFailed(true)}
+    className="aspect-video h-auto w-full rounded-lg object-cover"
+  />
+  <figcaption className="mt-1 text-sm text-gray-600">
+    {imageFailed
+      ? "Property Photo Unavailable"
+      : "Illustrative image"}
+  </figcaption>
+</figure>
       )}
       {property.is_featured && (
         <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">
