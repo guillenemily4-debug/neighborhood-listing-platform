@@ -35,8 +35,9 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/next.config.ts ./
 COPY --from=builder --chown=node:node /app/tsconfig.json ./
 
+COPY --from=builder --chown=node:node /app/server.mjs ./
 USER node
 
 EXPOSE 3000
 
-CMD ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0"]
+CMD ["node", "server.mjs"]
