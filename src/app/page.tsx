@@ -148,7 +148,7 @@ function PropertySearch() {
           <ul
             role="list"
             aria-label="Matching properties"
-            className="mt-6 grid list-none gap-6 p-0 md:grid-cols-2"
+            className="mt-6 grid grid-cols-1 list-none gap-6 p-0 md:grid-cols-2 lg:grid-cols-3"
           >
             {listings.map((property) => (
   <li key={property.id} className="min-w-0">
@@ -172,7 +172,7 @@ export default function Home() {
           A community platform that helps neighbors discover local listings,
           neighborhood sponsors, and accessible voice assistance.
         </p>
-        <section className="mt-10 grid gap-6 md:grid-cols-3" aria-label="Platform features">
+        <section className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3" aria-label="Platform features">
           <article className="rounded-lg bg-white p-6 shadow">
             <h2 className="text-2xl font-semibold">Listings</h2>
             <p className="mt-2">
