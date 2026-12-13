@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { readLimitedJson } from "@/lib/request-security";
+import { isAllowedOrigin } from "@/lib/allowed-origins";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const origin = request.headers.get("origin");
 
-    if (origin && origin !== new URL(request.url).origin) {
+   if (!isAllowedOrigin(origin)) {
       return NextResponse.json(
         { error: "Invalid request origin" },
         { status: 403 }
