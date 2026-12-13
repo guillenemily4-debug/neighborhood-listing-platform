@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:a11y": "playwright test tests/accessibility.spec.ts tests/dynamic-accessibility.spec.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
