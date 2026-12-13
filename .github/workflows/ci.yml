@@ -1,24 +1,31 @@
+
 name: CI
 
 on:
   push:
     branches:
       - main
+      - "feature/**"
       - setup/app-shell
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  lint-and-build:
+  validate-test-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: "npm"
@@ -26,8 +33,219 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run lint
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+
+      - name: Start local Supabase
+        run: |
+          supabase --version
+          docker info
+          # Avoid database port conflicts on the CI runner.
+          sed -i '/^\[db\]$/,/^\[/ s/^port = 54322$/port = 55432/' supabase/config.toml
+
+          python3 -c 'import tomllib; assert tomllib.load(open("supabase/config.toml", "rb"))["db"]["port"] == 55432'
+
+          echo "Starting Supabase on database port 55432"
+          supabase start
+
+      
+      - name: Configure local environment
+        shell: bash
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          source "$RUNNER_TEMP/supabase.env"
+
+          PUBLIC_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+
+          if [ -z "$API_URL" ] || [ -z "$PUBLIC_KEY" ]; then
+            echo "Required Supabase configuration is missing."
+            exit 1
+          fi
+
+          for key in "$PUBLIC_KEY" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$SECRET_KEY"; do
+            if [ -n "$key" ]; then
+              echo "::add-mask::$key"
+            fi
+          done
+
+          echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
+
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON_KEY:-$PUBLIC_KEY}" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
+
+          rm "$RUNNER_TEMP/supabase.env"
+
+          echo "Supabase environment configured successfully."
+
+      - name: Diagnose Supabase connection
+        run: |
+          node <<'NODE'
+          const names = [
+            "NEXT_PUBLIC_SUPABASE_URL",
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+            "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_SECRET_KEY"
+          ];
+
+          for (const name of names) {
+            console.log(
+              name + ": " +
+              (process.env[name] ? "CONFIGURED" : "MISSING")
+            );
+          }
+
+          async function check() {
+            const url = new URL(
+              process.env.NEXT_PUBLIC_SUPABASE_URL
+            );
+
+            if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+              throw new Error("Expected a local Supabase URL");
+            }
+
+            console.log("Supabase URL:", url.origin);
+
+            for (const name of names.slice(1)) {
+              const key = process.env[name];
+              if (!key) continue;
+
+              const headers = { apikey: key };
+
+              if (key.startsWith("eyJ")) {
+                headers.Authorization = "Bearer " + key;
+              }
+
+              const response = await fetch(
+                url.origin + "/rest/v1/properties?select=title,price&limit=5",
+                { headers, signal: AbortSignal.timeout(10000) }
+              );
+
+              console.log(name + " HTTP status:", response.status);
+
+              const data = await response.json();
+
+              if (response.ok && Array.isArray(data)) {
+                console.log("Visible properties:", data.length);
+                console.log(
+                  "Sample property exists:",
+                  data.some(p => p.title === "Sample Family Home")
+                );
+              } else {
+                console.log("Database error code:", data.code);
+              }
+            }
+          }
+
+          check().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Run ESLint
         run: npm run lint
 
-      - name: Run production build
+      - name: Build production application
         run: npm run build
+
+      - name: Check TypeScript
+        run: npx tsc --noEmit
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Start production server
+        run: |
+          npm run start > server.log 2>&1 &
+
+          for i in {1..60}; do
+            if curl -fsS http://localhost:3000/api/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat server.log
+          exit 1
+
+      - name: Verify test database records
+        run: |
+          curl -fsS http://localhost:3000/api/listings |
+          node -e '
+            let body = "";
+            process.stdin.on("data", chunk => body += chunk);
+            process.stdin.on("end", () => {
+              const data = JSON.parse(body);
+              if (!data.listings.some(p =>
+                p.title === "Sample Family Home" &&
+                Number(p.price) === 450000
+              )) {
+                console.error("Required test seed data is missing.");
+                process.exit(1);
+              }
+            });
+          '
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Create audit directory
+        run: mkdir -p ci-audits
+
+      - name: Run desktop Lighthouse audit
+        run: |
+          npx lighthouse http://localhost:3000 \
+            --preset=desktop \
+            --output=html \
+            --output=json \
+            --output-path=./ci-audits/desktop \
+            --chrome-flags="--headless --no-sandbox"
+
+      - name: Run mobile Lighthouse audit
+        run: |
+          npx lighthouse http://localhost:3000 \
+            --output=html \
+            --output=json \
+            --output-path=./ci-audits/mobile \
+            --chrome-flags="--headless --no-sandbox"
+
+      - name: Verify Lighthouse accessibility scores
+        run: |
+          node -e '
+            for (const device of ["desktop", "mobile"]) {
+              const report = require(
+                "./ci-audits/" + device + ".report.json"
+              );
+              const score = report.categories.accessibility.score;
+              console.log(device + ": " + score * 100);
+              if (score < 0.90) process.exit(1);
+            }
+          '
+
+      - name: Upload test and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: validation-evidence
+          path: |
+            ci-audits/
+            test-results/
+            playwright-report/
+            server.log
+          if-no-files-found: ignore
+
+      - name: Stop Supabase
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop
+          else
+            echo 'Supabase CLI was not installed; skipping cleanup.'
+          fi

@@ -39,3 +39,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Generated testing files
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/ci-audits/
+
+# Temporary Supabase queries
+/supabase/snippets/
+
+# Temporary files
+*.log
+*.tsbuildinfo
+
+# Private environment variables
+.env.local
+.env.*.local

@@ -1,19 +1,123 @@
+
 import { createAuthenticatedClient } from "@/lib/supabase-auth";
 import { listingSchema } from "@/lib/listing-schema";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
+import { readLimitedJson } from "@/lib/request-security";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = createServerSupabaseClient();
+    const { searchParams } = new URL(request.url);
 
-    const { data, error } = await supabase
-      .from("properties")
-      .select(
-        "id, title, description, address, city, state, zip_code, price, bedrooms, bathrooms, created_at"
-      )
-      .eq("is_approved", true)
-      .order("created_at", { ascending: false });
+    const search = (searchParams.get("search") ?? "").trim();
+    const bedrooms = searchParams.get("bedrooms") ?? "";
+
+    const minPrice = searchParams.get("minPrice") ?? "";
+
+if (
+  minPrice !== "" &&
+  (
+    !/^\d+$/.test(minPrice) ||
+    !Number.isSafeInteger(Number(minPrice)) ||
+    Number(minPrice) > 100000000
+  )
+) {
+  return NextResponse.json(
+    { error: "Invalid minPrice parameter." },
+    { status: 400 }
+  );
+}
+
+    if (
+      search.length > 100 ||
+      !/^[\p{L}\p{N} .'-]*$/u.test(search)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid search value" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      bedrooms !== "" &&
+      !["1", "2", "3", "4"].includes(bedrooms)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid bedroom filter" },
+        { status: 400 }
+      );
+    }
+
+    function matchingListings() {
+      let query = supabase
+        .from("properties")
+        .select(
+          "id, title, description, address, city, state, zip_code, price, bedrooms, bathrooms, created_at"
+        )
+        .eq("is_approved", true);
+
+      if (search) {
+        query = query.or(
+          `title.ilike.%${search}%,city.ilike.%${search}%,state.ilike.%${search}%`
+        );
+      }
+
+      if (bedrooms !== "") {
+        query = query.gte("bedrooms", Number(bedrooms));
+      }
+
+      if (minPrice !== "") {
+  query = query.gte("price", Number(minPrice));
+}
+
+      return query;
+    }
+
+    const now = new Date().toISOString();
+
+    const { data: featured, error: featuredError } =
+      await matchingListings()
+        .eq("is_featured", true)
+        .gt("featured_until", now)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .limit(3);
+
+    if (featuredError) {
+      console.error("Featured query error:", {
+        code: featuredError.code,
+        message: featuredError.message,
+        details: featuredError.details,
+        hint: featuredError.hint,
+      });
+
+      console.error(
+        "Database host:",
+        new URL(process.env.SUPABASE_URL ?? "http://unknown").host
+      );
+
+      throw new Error("Unable to load featured properties");
+    }
+
+    const featuredIds = (featured ?? []).map(
+      property => property.id
+    );
+
+    let standardQuery = matchingListings();
+
+    if (featuredIds.length > 0) {
+      standardQuery = standardQuery.not(
+        "id",
+        "in",
+        `(${featuredIds.join(",")})`
+      );
+    }
+
+    const { data, error } = await standardQuery
+  .order("created_at", { ascending: false })
+  .order("id", { ascending: true })
+  .limit(50 - featuredIds.length);
 
     if (error) {
       console.error("Error fetching listings:", error.message);
@@ -25,7 +129,18 @@ export async function GET() {
     }
 
     return NextResponse.json(
-      { listings: data ?? [] },
+      {
+        listings: [
+          ...(featured ?? []).map(property => ({
+            ...property,
+            is_featured: true,
+          })),
+          ...(data ?? []).map(property => ({
+            ...property,
+            is_featured: false,
+          })),
+        ],
+      },
       { status: 200 }
     );
   } catch (error) {
@@ -42,7 +157,6 @@ export async function POST(request: Request) {
   try {
     const supabase = await createAuthenticatedClient();
 
-    // Verify the signed-in user.
     const {
       data: { user },
       error: authError,
@@ -55,17 +169,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // Parse and validate the submitted data.
-    let body: unknown;
+    const payload = await readLimitedJson(request);
 
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON" },
-        { status: 400 }
-      );
-    }
+if (!payload.ok) {
+  return payload.response;
+}
+
+const body = payload.data;
 
     const validation = listingSchema.safeParse(body);
 
@@ -76,8 +186,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Ownership comes from the verified user,
-    // never from the request body.
     const { error } = await supabase
       .from("properties")
       .insert({
