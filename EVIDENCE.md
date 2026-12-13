@@ -1,4 +1,3 @@
-
 # Neighborhood Listing Platform — Final Project Evidence
 
 ## Project Information
@@ -6,11 +5,14 @@
 - Developer: Emily Guillen
 - Project: Neighborhood Listing Platform
 - Branch: feature/lab5-evidence
-- Completion Date: December 8, 2026
+- Team: D — Delta
+- Final evidence updated: December 12, 2026 (Pacific time)
+- Latest pushed implementation commit: `4ce3beb`
+- Pull request: [#20](https://github.com/guillenemily4-debug/neighborhood-listing-platform/pull/20)
 
 ## 1. Technology Stack
 
-- Next.js
+- Next.js 16.5.1
 - React
 - TypeScript
 - Tailwind CSS
@@ -22,6 +24,7 @@
 - Axe-core
 - Lighthouse
 - Twilio
+- Vercel Preview (hosted staging)
 
 ## 2. Four-Week Implementation Summary
 
@@ -72,16 +75,14 @@
 
 ## 3. Automated Testing Results
 
-| Test Category | Passed | Failed |
-|---|---:|---:|
-| Homepage functionality | 4 | 0 |
-| Accessibility | 6 | 0 |
-| Integration | 5 | 0 |
-| Dynamic accessibility | 6 | 0 |
-| Total | 21 | 0 |
+| Test execution | Passed | Failed | Notes |
+|---|---:|---:|---|
+| Earlier regression suite | 21 | 0 | 21.6 seconds; historical baseline |
+| Local accessibility suite | 12 | 0 | Reported December 12 |
+| Post-merge regression suite | 26 | 0 | 10.6 seconds |
+| Sponsor selector / URL checks | 30 | 0 | Successful cases in post-merge test output |
 
-- Pass rate: 100%
-- Latest confirmed execution time: 21.6 seconds
+The post-merge suite passed before the later origin, layout and migration commits. TypeScript, ESLint and production builds subsequently passed for the origin and layout changes. The isolated database migration test passed for all 20 versions. Final regression and CI results for commit `4ce3beb` still need confirmation. Automated accessibility testing is not proof of full WCAG 2.1 A/AA conformance.
 
 ## 4. Lighthouse Audit Results
 
@@ -93,7 +94,7 @@
 | SEO | 100 | 100 |
 | Agentic Browsing | 100 | 100 |
 
-Latest audit reports:
+Previously recorded local Docker audit reports (not a new audit of the latest Vercel build):
 
 - [Desktop Report](docs/audits/lighthouse-docker-desktop.report.html)
 - [Mobile Report](docs/audits/lighthouse-docker-mobile.report.html)
@@ -135,7 +136,7 @@ without the --force option.
 
 The final npm audit reported zero vulnerabilities.
 
-All 21 automated tests passed following remediation.
+All 21 automated tests passed following that remediation. The zero-vulnerability result is historical; no new audit is claimed for the latest commit.
 
 ## 7. Continuous Integration
 
@@ -155,12 +156,18 @@ The CI pipeline successfully completed:
 - Production build
 - Database seed verification
 - Playwright automated testing
-- WCAG 2.1 AA accessibility testing
+- Automated accessibility checks targeting WCAG 2.1 A/AA
 - Lighthouse accessibility validation
 
 All 12 local accessibility tests passed successfully.
 
-![Successful GitHub Actions Workflow](docs/audits/final-capstone-ci-passed.png)
+![Successful GitHub Actions Workflow #85](docs/audits/github-actions-ci-85-success.png)
+
+Subsequent PR evidence for commit `1f5ee5e` showed all four checks passing, including required `CI / validate-test-build` for push and pull request, Vercel deployment, and Vercel Preview Comments. Branch protection blocked merging until one approving review from a reviewer with write access. No bypass is required or recommended.
+
+![PR checks and review gate](docs/audits/final-capstone-pr-checks.png)
+
+The final migration commit `4ce3beb` was pushed; its CI result has not yet been supplied. Re-capture the PR screenshot after the final checks pass.
 
 ## 8. Docker Configuration
 
@@ -175,27 +182,46 @@ Configuration files:
 
 [Docker Deployment Evidence](docs/docker-deployment-evidence.md)
 
+### Final Docker Security Verification
+
+Date: December 12, 2026
+
+| Security Check | Result | Status |
+|---|---|---|
+| Production Docker build | Successful | PASS |
+| Container health | Healthy | PASS |
+| Runtime user | node | PASS |
+| User ID | 1000 (non-root) | PASS |
+| Database connectivity | Connected | PASS |
+| Health endpoint | HTTP 200 | PASS |
+| Property listings API | Operational | PASS |
+
+The application runs inside a Docker container using
+a non-root user, reducing the security risks associated
+with elevated container privileges.
+
+![Docker Security Verification](docs/audits/final-capstone-docker-security.png)
+
 ## 9. Verification Status and Limitations
 
-Confirmed:
+| Requirement | Status as of December 12, 2026 |
+|---|---|
+| Automated accessibility and regression | 26/26 post-merge tests; 12 accessibility tests reported; final rerun pending |
+| Branch protection | Required CI and one approval enforced |
+| Local Docker deployment | Healthy, non-root `node` (UID 1000), API operational |
+| Cloud database | 20/20 migration versions matched |
+| Fresh isolated database | 20/20 migration versions applied |
+| Hosted staging | Vercel Preview exercised successfully |
+| Sponsor tracking | HTTP 201 after origin, secret configuration and permission fixes |
+| Responsive property grid | Computed 1, 2 and 3 columns at 375, 768 and 1440 px |
+| Browser console | No red errors visible during verified preview session; one Chrome issue indicator remains to be reviewed |
+| Backup/recovery | Local property-only restore passed; cloud logical backups created, full restore unverified |
+| Manual screen reader | Evidence file exists; spoken outcomes pending confirmation |
+| Rollback | Evidence file exists; actual drill output pending review |
+| Docker-hosted final regression and restart persistence | Pending confirmation |
+| Final CI and teammate approval | Pending |
 
-- 21 passing automated tests
-- Successful GitHub Actions workflow
-- Zero reported npm vulnerabilities
-- Successful Lighthouse audits
-- ChatGPT and Gemini reviews
-
-Remaining verification:
-
-- Database persistence after container restart
-- Docker application health
-- Docker-hosted regression tests
-- Manual screen reader testing
-- Public production deployment
-
-The project retains its existing Next.js architecture
-instead of separate React and Express applications.
-Instructor acceptance of this adaptation is unconfirmed.
+The project retains Next.js and Supabase rather than separate React and Express applications. The local Docker deployment is distinct from the Vercel Preview deployment; the requested public cloud container runtime has not been demonstrated. Instructor acceptance of the alternative hosting architecture is unconfirmed. Public access without preview authentication has not been independently established.
 
 ## 10. GitHub Repository
 
@@ -205,16 +231,7 @@ Branch: feature/lab5-evidence
 
 ## Conclusion
 
-The Neighborhood Listing Platform demonstrates
-accessible web development, database integration,
-API functionality, persistent application state,
-automated testing, security remediation, and
-continuous integration.
-
-The latest confirmed automated test suite achieved
-a 100% pass rate, and the latest Lighthouse audits
-achieved scores of 100 across all five categories
-on both desktop and mobile.
+The project demonstrates automated accessibility checks, API integration, application state, database security, CI, local container operation and hosted preview functionality. The post-merge 26-test suite passed, all 20 migration versions matched in the cloud and isolated test database, and the live sponsor tracking and responsive grid checks succeeded. The remaining sign-off requirements are listed above; this evidence does not claim that the entire deployment or accessibility checklist is complete.
 
 ## Chaos & Resilience Drill Log
 
@@ -322,10 +339,9 @@ screen reader accessibility testing.
 
 Evidence:
 
-- docs/resilience/evidence/screen-reader-testing.png
+- [Screen reader session evidence](docs/audits/final-capstone-screen-reader.png)
 
-The screenshot documents the testing session.
-Spoken announcements must be confirmed separately.
+The file was listed in Git status; its contents and spoken announcements have not been reviewed. Record actual pass/fail results for each task after manual confirmation.
 
 ### 6. Automated Accessibility Testing
 
@@ -350,10 +366,9 @@ Evidence:
 The complete regression suite includes the
 existing 25 tests and the new image resilience test.
 
-Expected total: 26 tests.
+Post-merge result: 26/26 passed in 10.6 seconds.
 
-Final results: Pending confirmation against
-the captured terminal evidence.
+Final rerun after the later origin, grid and recovered-migration changes: pending CI confirmation.
 
 Evidence:
 
@@ -371,8 +386,7 @@ modifying database records.
 The upstream failure drill used BullMQ, Redis,
 and a controlled HTTP 500 endpoint.
 
-Actual MLS ingestion and public production
-deployment were not part of this demonstration.
+Actual MLS ingestion was not part of this demonstration. Vercel Preview was subsequently exercised; a public cloud Docker deployment has not been demonstrated.
 
 ### 9. Conclusion
 
@@ -383,3 +397,103 @@ connectivity, handle broken property images,
 and retry simulated upstream API failures
 without altering existing public listings.
 
+## Database Backup and Recovery Drill
+
+Date: December 12, 2026
+
+A PostgreSQL backup was created and successfully
+validated using pg_restore.
+
+Property records were restored into a separate
+temporary recovery database.
+
+- Original property records: 2
+- Restored property records: 2
+- Property recovery rate: 100%
+- Application health: Healthy
+- Database connectivity: Connected
+- Property data recovery result: PASS
+
+Full Supabase restoration was limited by managed
+schema permissions. The original database remained
+operational throughout the recovery drill.
+
+![Database Backup](docs/audits/final-capstone-database-backup.png)
+
+![Database Recovery](docs/audits/final-capstone-database-restore.png)
+
+## 11. Hosted Staging and Final Deployment Verification
+
+Date: December 12, 2026 (Pacific time)
+
+- Hosting: Vercel Preview, connected to hosted Supabase project `neighborhood-listing-db`.
+- Observed working preview after sponsor fix: https://neighborhood-listing-platform-9meelvve7.vercel.app (deployment-specific URL; check PR #20 for the latest preview).
+- Earlier cloud listings endpoint returned HTTP 500 because required featured-property columns were absent. Eight pending migrations were applied after logical backups and migration-history reconciliation.
+- Six remote-only midterm migration files were recovered and committed alongside a narrow sponsor permission migration.
+- Origin rejection (403) was addressed by sharing an explicit allowlist between the API proxy and sponsor events route. Commit: `1f5ee5e`.
+- Missing server-side tracking configuration (503) was addressed using a secret stored in Vercel Preview. No secret is included in evidence.
+- A subsequent sponsor lookup failure (503) was traced to missing `service_role` SELECT privileges on `sponsors.id` and `sponsors.is_active`. Migration `20261213040055` grants only the two required columns.
+- The responsive property and feature grids were changed to `grid-cols-1 md:grid-cols-2 lg:grid-cols-3`. Commit: `b06d2ad`.
+- All seven recovered/new migration files were committed in `4ce3beb`.
+
+| Live check | Observed result |
+|---|---|
+| `/api/health` | Healthy; database connected |
+| `/api/listings` | HTTP 200; Sample Family Home, $350,000 |
+| `/api/marketing/sponsors` | HTTP 200 |
+| `/api/marketing/property-sponsors` | HTTP 200 |
+| `/api/marketing/events` | HTTP 201 Created |
+| Browser console | No red errors visible in captured session |
+| Allowed origin with invalid payload (local) | HTTP 400; invalid sponsor event |
+| Unauthorized origin (local) | HTTP 403; request origin not allowed |
+
+![Live homepage](docs/audits/final-capstone-live-deployment.png)
+![Live health](docs/audits/final-capstone-live-health.png)
+![Live listings](docs/audits/final-capstone-live-listings.png)
+![Origin security](docs/audits/final-capstone-origin-security.png)
+![Sponsor event tracking](docs/audits/final-capstone-live-sponsor-tracking.png)
+![Console evidence](docs/audits/final-capstone-zero-console-errors.png)
+
+### Responsive verification
+
+| Viewport | Expected columns | Computed columns | Result |
+|---|---:|---:|---|
+| 375 px | 1 | 1 | PASS |
+| 768 px | 2 | 2 | PASS |
+| 1440 px | 3 | 3 | PASS |
+
+The computed CSS grid track count was checked in Chrome DevTools on the actual list with `aria-label="Matching properties"`. The cloud API returned one visible property; the check verifies grid tracks rather than three populated cards side by side.
+
+![Responsive grid results](docs/audits/final-capstone-responsive-grid.png)
+
+Earlier viewport captures: [mobile](docs/audits/final-capstone-live-mobile.png), [tablet](docs/audits/final-capstone-live-tablet.png), [desktop](docs/audits/final-capstone-live-desktop.png). Replace earlier captures with clean updated screenshots when available.
+
+### Migration and backup verification
+
+| Target | Result |
+|---|---|
+| Hosted Supabase | 20/20 migration versions matched |
+| Isolated local test (`127.0.0.1:55322`) | 20/20 migration versions applied |
+| Original local database | 13/20 at last check; not reset |
+| Cloud logical schema backup | 23,407 bytes |
+| Cloud logical data backup | 8,855 bytes |
+| Cloud restore | Not tested |
+
+![Cloud migration history](docs/audits/final-capstone-cloud-migrations.png)
+![Fresh isolated migration test](docs/audits/final-capstone-fresh-migration-test.png)
+
+### Emergency rollback evidence
+
+[Local rollback drill evidence](docs/audits/final-capstone-rollback-drill.png). An isolated known-good image drill was planned; verify the captured exit status and restored health/listings before marking it passed. A real hosted rollback is not confirmed.
+
+### Final sign-off checklist
+
+- [x] Cloud migration history matched and fresh isolated migrations applied.
+- [x] Live preview listings and sponsor tracking observed working.
+- [x] Responsive property grid track counts verified.
+- [x] Non-root local Docker runtime and property-only recovery verified.
+- [ ] Latest CI and final regression results recorded for final submission commit.
+- [ ] Review rollback screenshot and manual screen reader announcements; record pass/fail.
+- [ ] Confirm Docker-hosted regression, restart persistence and clean console across required flows.
+- [ ] Confirm instructor acceptance of Vercel Preview or provide required cloud container deployment.
+- [ ] Confirm all linked evidence paths exist and teammate approval is obtained.
