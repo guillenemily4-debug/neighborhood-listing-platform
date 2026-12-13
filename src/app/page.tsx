@@ -1,6 +1,7 @@
 "use client";
 
 import PartnerLink from "next/link";
+import PropertySponsor from "@/components/PropertySponsor";
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -150,10 +151,11 @@ function PropertySearch() {
             className="mt-6 grid list-none gap-6 p-0 md:grid-cols-2"
           >
             {listings.map((property) => (
-              <li key={property.id} className="min-w-0">
-                <PropertyCard property={property} />
-              </li>
-            ))}
+  <li key={property.id} className="min-w-0">
+    <PropertyCard property={property} />
+    <PropertySponsor propertyId={property.id} />
+  </li>
+))}
           </ul>
         )}
       </div>

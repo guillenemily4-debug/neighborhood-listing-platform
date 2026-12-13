@@ -1,4 +1,3 @@
-
 import { test, expect } from "@playwright/test";
 
 test("Homepage loads successfully", async ({ page }) => {
@@ -40,14 +39,12 @@ test("Property listing displays correctly", async ({ page, request }) => {
     })
   ).toBeVisible();
 
-  const propertyCard = page
-    .getByRole("article")
-    .filter({
-      has: page.getByRole("heading", {
-        name: "Sample Family Home",
-        exact: true,
-      }),
-    });
+  const propertyCard = page.getByRole("article").filter({
+    has: page.getByRole("heading", {
+      name: "Sample Family Home",
+      exact: true,
+    }),
+  });
 
   await expect(propertyCard).toBeVisible();
 
@@ -59,6 +56,29 @@ test("Property listing displays correctly", async ({ page, request }) => {
 });
 
 test("All three image assets load successfully", async ({ page }) => {
+  await page.route("**/api/marketing/sponsors", async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        sponsors: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            name: "Demonstration Sponsor",
+            description: "Sponsor used for automated testing",
+            website_url: "https://example.com",
+          },
+        ],
+      },
+    });
+  });
+
+  await page.route("**/api/marketing/events", async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: { success: true },
+    });
+  });
+
   await page.goto("http://localhost:3000");
 
   await expect(
@@ -67,11 +87,16 @@ test("All three image assets load successfully", async ({ page }) => {
     })
   ).toBeVisible();
 
-  const images = page.locator("main img");
+  const assets = [
+    "voice-help.svg",
+    "property-01.jpg",
+    "sponsor-banner.png",
+  ];
 
-  await expect(images).toHaveCount(3);
+  for (const asset of assets) {
+    const image = page.locator(`main img[src*="${asset}"]`);
 
-  for (const image of await images.all()) {
+    await expect(image, asset).toBeVisible();
     await image.scrollIntoViewIfNeeded();
 
     await expect.poll(async () => {
